@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PumpArena • 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(135deg, #0a0a0f, #1a0033); }
+    .neon-green { text-shadow: 0 0 20px #22c55e, 0 0 40px #22c55e; }
+    .glass { background: rgba(255,255,255,0.05); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+    .glow-btn { transition: all 0.3s; }
+    .glow-btn:hover { box-shadow: 0 0 30px #a855f7, 0 0 50px #22c55e; transform: translateY(-2px); }
+    .card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .card:hover { transform: translateY(-8px); box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.4); }
+  </style>
+</head>
+<body class="min-h-screen text-white font-sans">
+  <div class="max-w-7xl mx-auto p-6">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-10">
+      <div>
+        <h1 class="text-6xl font-black neon-green tracking-tighter">PUMPARENA</h1>
+        <p class="text-xl text-zinc-400">Local AI Memecoin Trading Arena • 100% offline • zero risk</p>
+      </div>
+      <div class="flex gap-4">
+        <button onclick="randomPreset()" class="px-6 py-3 bg-zinc-900 hover:bg-zinc-800 rounded-2xl flex items-center gap-2 glow-btn">
+          <i class="fas fa-dice"></i> Random
+        </button>
+        <button onclick="resetAll()" class="px-6 py-3 bg-zinc-900 hover:bg-zinc-800 rounded-2xl flex items-center gap-2 glow-btn">
+          <i class="fas fa-rotate"></i> Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-12 gap-6">
+      <!-- Sidebar Controls -->
+      <div class="col-span-3 space-y-8">
+        <div class="glass rounded-3xl p-6">
+          <h3 class="text-lg font-semibold mb-6 flex items-center gap-2"><i class="fas fa-sliders-h"></i> Global Settings</h3>
+          
+          <div class="space-y-6">
+            <div>
+              <label class="block text-sm text-zinc-400 mb-2">Market Volatility</label>
+              <input type="range" id="vol" min="0" max="25" value="9" class="w-full accent-green-500">
+              <div class="text-xs text-right text-zinc-400" id="vol-val">0.09</div>
+            </div>
+            <div>
+              <label class="block text-sm text-zinc-400 mb-2">Trading Fee %</label>
+              <input type="range" id="fee" min="0" max="5" step="0.1" value="1" class="w-full accent-green-500">
+              <div class="text-xs text-right text-zinc-400" id="fee-val">0.01</div>
+            </div>
+            <div>
+              <label class="block text-sm text-zinc-400 mb-2">Bonding Curve Steepness</label>
+              <input type="range" id="curve" min="0.5" max="5" step="0.1" value="1" class="w-full accent-green-500">
+              <div class="text-xs text-right text-zinc-400" id="curve-val">1.0e-9</div>
+            </div>
+            <div>
+              <label class="block text-sm text-zinc-400 mb-2">Battle Speed (sec)</label>
+              <input type="range" id="speed" min="0" max="0.3" step="0.01" value="0.05" class="w-full accent-green-500">
+              <div class="text-xs text-right text-zinc-400" id="speed-val">0.05</div>
+            </div>
+            <div>
+              <label class="block text-sm text-zinc-400 mb-2">Total Rounds</label>
+              <input type="range" id="rounds" min="50" max="800" value="350" class="w-full accent-green-500">
+              <div class="text-xs text-right text-zinc-400" id="rounds-val">350</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Presets -->
+        <div class="glass rounded-3xl p-6">
+          <h3 class="text-lg font-semibold mb-4">Quick Presets</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="loadPreset(0)" class="glass px-4 py-4 rounded-2xl text-sm font-medium hover:bg-green-500/10 transition-all">Memecoin Chaos</button>
+            <button onclick="loadPreset(1)" class="glass px-4 py-4 rounded-2xl text-sm font-medium hover:bg-green-500/10 transition-all">Slow Burn</button>
+            <button onclick="loadPreset(2)" class="glass px-4 py-4 rounded-2xl text-sm font-medium hover:bg-green-500/10 transition-all">Whale War</button>
+            <button onclick="loadPreset(3)" class="glass px-4 py-4 rounded-2xl text-sm font-medium hover:bg-green-500/10 transition-all">Random</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Area -->
+      <div class="col-span-9">
+        <!-- Agent Setup -->
+        <div class="mb-8">
+          <h3 class="text-2xl font-bold mb-6 flex items-center gap-3">Agent Setup <span class="text-xs bg-green-500/20 text-green-400 px-3 py-1 rounded-full">5 agents • edit live</span></h3>
+          <div class="grid grid-cols-5 gap-4" id="agents-grid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Battle Area -->
+        <div class="glass rounded-3xl p-8 mb-8">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-3xl font-bold">Live Battle Arena</h3>
+            <button onclick="startBattle()" id="start-btn" 
+                    class="glow-btn px-12 py-5 bg-gradient-to-r from-green-500 to-purple-600 rounded-2xl text-xl font-bold flex items-center gap-3">
+              <i class="fas fa-rocket"></i> START LIVE BATTLE
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-6">
+            <div>
+              <div id="price-chart" class="h-96"></div>
+            </div>
+            <div>
+              <div id="portfolio-chart" class="h-96"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leaderboard & Status -->
+        <div class="glass rounded-3xl p-8">
+          <div class="flex justify-between mb-6">
+            <h3 class="text-2xl font-bold">Live Leaderboard</h3>
+            <div id="status" class="text-green-400 font-mono text-sm"></div>
+          </div>
+          <table class="w-full" id="leaderboard">
+            <thead><tr class="text-left text-zinc-400 text-sm"><th class="pb-4">Agent</th><th class="pb-4">Strategy</th><th class="pb-4">Cash</th><th class="pb-4">Tokens</th><th class="pb-4 text-right">Total SOL</th></tr></thead>
+            <tbody id="lb-body" class="text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div id="export-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div class="glass rounded-3xl p-10 max-w-lg w-full">
+        <h3 class="text-2xl font-bold mb-4">🏆 Winner Exported</h3>
+        <pre id="export-code" class="bg-zinc-950 p-6 rounded-2xl text-green-400 text-sm overflow-auto max-h-96"></pre>
+        <div class="flex gap-4 mt-8">
+          <button onclick="copyExport()" class="flex-1 py-4 bg-green-500 hover:bg-green-600 rounded-2xl font-medium">Copy Code</button>
+          <button onclick="document.getElementById('export-modal').classList.add('hidden')" class="flex-1 py-4 bg-zinc-700 hover:bg-zinc-600 rounded-2xl font-medium">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Simulation variables
+    let agents = [];
+    let priceHistory = [];
+    let portfolioHistories = {};
+    let pricePlot, portfolioPlot;
+    let battleInterval = null;
+
+    class Agent {
+      constructor(name, strategy, agg, maxBuy) {
+        this.name = name;
+        this.strategy = strategy;
+        this.aggressiveness = agg;
+        this.max_buy_sol = maxBuy;
+        this.cash = 10000;
+        this.position = 0;
+        this.history = [];
+      }
+    }
+
+    function createAgents() {
+      agents = [];
+      for (let i = 0; i < 5; i++) {
+        const name = document.getElementById(`name${i}`).value;
+        const strat = document.getElementById(`strat${i}`).value;
+        const agg = parseFloat(document.getElementById(`agg${i}`).value);
+        const buy = parseFloat(document.getElementById(`buy${i}`).value);
+        agents.push(new Agent(name, strat, agg, buy));
+      }
+    }
+
+    function initUI() {
+      const grid = document.getElementById('agents-grid');
+      grid.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const cardHTML = `
+          <div class="glass card rounded-3xl p-5">
+            <input id="name${i}" value="Agent_${i+1}" class="bg-transparent w-full text-lg font-medium focus:outline-none">
+            <select id="strat${i}" class="bg-zinc-900 w-full mt-4 rounded-2xl px-4 py-3 text-sm">
+              <option>Sniper</option><option>Hodler</option><option>Momentum</option><option>Whale</option><option>Chaotic</option>
+            </select>
+            <div class="mt-6">
+              <label class="text-xs text-zinc-400">Aggressiveness</label>
+              <input type="range" id="agg${i}" min="0.1" max="1" step="0.05" value="${0.55 + i*0.09}" class="w-full accent-purple-500">
+            </div>
+            <div class="mt-6">
+              <label class="text-xs text-zinc-400">Max Buy (SOL)</label>
+              <input type="range" id="buy${i}" min="50" max="800" value="${260 - i*25}" class="w-full accent-purple-500">
+            </div>
+          </div>`;
+        grid.innerHTML += cardHTML;
+      }
+    }
+
+    function createPriceChart() {
+      pricePlot = Plotly.newPlot('price-chart', [{
+        y: priceHistory,
+        type: 'scatter',
+        line: {color: '#22c55e', width: 4}
+      }], {
+        title: 'Live Memecoin Price',
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: {color: '#ddd'},
+        height: 380
+      });
+    }
+
+    function createPortfolioChart() {
+      portfolioPlot = Plotly.newPlot('portfolio-chart', [], {
+        title: 'Portfolio Values Over Time',
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: {color: '#ddd'},
+        height: 380
+      });
+    }
+
+    function updateCharts() {
+      Plotly.react('price-chart', [{y: priceHistory, line: {color: '#22c55e', width: 4}}], {paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)'});
+      
+      const traces = agents.map(a => ({
+        y: portfolioHistories[a.name],
+        name: a.name,
+        line: {width: 3}
+      }));
+      Plotly.react('portfolio-chart', traces, {paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)'});
+    }
+
+    function updateLeaderboard() {
+      const sorted = [...agents].sort((a,b) => (b.cash + b.position * priceHistory[priceHistory.length-1]) - (a.cash + a.position * priceHistory[priceHistory.length-1]));
+      let html = '';
+      sorted.forEach(a => {
+        const total = (a.cash + a.position * priceHistory[priceHistory.length-1]).toFixed(2);
+        html += `<tr class="border-t border-zinc-800">
+          <td class="py-4">${a.name}</td>
+          <td class="py-4 text-zinc-400">${a.strategy}</td>
+          <td class="py-4">${a.cash.toFixed(2)}</td>
+          <td class="py-4">${a.position.toFixed(2)}</td>
+          <td class="py-4 text-right font-medium">${total}</td>
+        </tr>`;
+      });
+      document.getElementById('lb-body').innerHTML = html;
+    }
+
+    function step() {
+      const vol = parseFloat(document.getElementById('vol').value) / 100;
+      const fee = parseFloat(document.getElementById('fee').value) / 100;
+      const price = priceHistory[priceHistory.length-1] * (1 + (Math.random() - 0.5) * vol * 2);
+
+      priceHistory.push(Math.max(price, 1e-7));
+
+      agents.forEach(agent => {
+        const action = decideAction(agent);
+        if (action === 'buy') {
+          const amount = Math.random() * agent.max_buy_sol * 0.8 + 50;
+          if (agent.cash >= amount) {
+            const tokens = (amount / price) * (1 - fee);
+            agent.position += tokens;
+            agent.cash -= amount;
+          }
+        } else if (action === 'sell' && agent.position > 0) {
+          const sellPct = Math.random() * 0.7 + 0.3;
+          const tokens = agent.position * sellPct;
+          const proceeds = tokens * price * (1 - fee);
+          agent.position -= tokens;
+          agent.cash += proceeds;
+        }
+      });
+
+      agents.forEach(a => {
+        if (!portfolioHistories[a.name]) portfolioHistories[a.name] = [];
+        portfolioHistories[a.name].push(a.cash + a.position * priceHistory[priceHistory.length-1]);
+      });
+
+      updateCharts();
+      updateLeaderboard();
+    }
+
+    function decideAction(agent) {
+      const time = priceHistory.length;
+      const agg = agent.aggressiveness;
+      if (agent.strategy === 'Sniper' && time < 50 && Math.random() < 0.8 * agg) return 'buy';
+      if (agent.strategy === 'Hodler') return time < 100 ? 'buy' : 'sell';
+      if (agent.strategy === 'Momentum') return Math.random() < 0.6 * agg ? 'buy' : 'sell';
+      if (agent.strategy === 'Whale') return Math.random() < 0.75 ? 'buy' : 'sell';
+      if (agent.strategy === 'Chaotic') return Math.random() < 0.5 ? 'buy' : 'sell';
+      return Math.random() < 0.5 ? 'buy' : 'sell';
+    }
+
+    function startBattle() {
+      createAgents();
+      priceHistory = [0.000001];
+      portfolioHistories = {};
+      agents.forEach(a => portfolioHistories[a.name] = [10000]);
+
+      document.getElementById('start-btn').disabled = true;
+      document.getElementById('start-btn').innerHTML = `<i class="fas fa-spinner fa-spin"></i> Battling...`;
+
+      let stepCount = 0;
+      const totalRounds = parseInt(document.getElementById('rounds').value);
+      const speed = parseFloat(document.getElementById('speed').value) * 1000;
+
+      battleInterval = setInterval(() => {
+        step();
+        stepCount++;
+        if (stepCount >= totalRounds) {
+          clearInterval(battleInterval);
+          finishBattle();
+        }
+      }, speed);
+    }
+
+    function finishBattle() {
+      document.getElementById('start-btn').disabled = false;
+      document.getElementById('start-btn').innerHTML = `<i class="fas fa-rocket"></i> START LIVE BATTLE`;
+
+      const winner = agents.reduce((prev, current) => 
+        (prev.cash + prev.position * priceHistory[priceHistory.length-1]) > 
+        (current.cash + current.position * priceHistory[priceHistory.length-1]) ? prev : current);
+
+      const code = `# Winning agent from PumpArena 2026
+class ${winner.name.replace(' ', '_')}:
+    def act(self, price, time):
+        return "buy", ${winner.max_buy_sol} if time < 60 else "sell", 0.75`;
+
+      document.getElementById('export-code').textContent = code;
+      document.getElementById('export-modal').classList.remove('hidden');
+    }
+
+    function copyExport() {
+      navigator.clipboard.writeText(document.getElementById('export-code').textContent);
+      alert('Copied to clipboard!');
+    }
+
+    function loadPreset(n) {
+      const presets = [
+        {vol:18, fee:1.8, curve:2.8, speed:0.02, rounds:220},
+        {vol:4, fee:0.5, curve:0.7, speed:0.15, rounds:550},
+        {vol:11, fee:2.2, curve:1.6, speed:0.07, rounds:420},
+        {vol:Math.random()*17+5, fee:Math.random()*2.5+0.5, curve:Math.random()*3+0.8, speed:Math.random()*0.13+0.02, rounds:Math.random()*400+200}
+      ];
+      const p = presets[n];
+      document.getElementById('vol').value = p.vol;
+      document.getElementById('fee').value = p.fee;
+      document.getElementById('curve').value = p.curve;
+      document.getElementById('speed').value = p.speed;
+      document.getElementById('rounds').value = p.rounds;
+    }
+
+    function randomPreset() {
+      loadPreset(3);
+    }
+
+    function resetAll() {
+      if (battleInterval) clearInterval(battleInterval);
+      initUI();
+      priceHistory = [0.000001];
+      createPriceChart();
+      createPortfolioChart();
+      document.getElementById('lb-body').innerHTML = '';
+      document.getElementById('status').innerHTML = '';
+    }
+
+    // Init
+    window.onload = () => {
+      initUI();
+      createPriceChart();
+      createPortfolioChart();
+      document.getElementById('vol').oninput = () => document.getElementById('vol-val').textContent = (parseFloat(document.getElementById('vol').value)/100).toFixed(2);
+      document.getElementById('fee').oninput = () => document.getElementById('fee-val').textContent = (parseFloat(document.getElementById('fee').value)/100).toFixed(2);
+      // similar for others...
+    };
+  </script>
+</body>
+</html>
